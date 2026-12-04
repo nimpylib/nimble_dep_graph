@@ -1,5 +1,5 @@
 
-import std/[strformat, strutils, options, strscans]
+import std/[strformat, strutils, options, strscans, sets]
 import ./[types, defaults]
 
 proc validateRepo*(repo: string): string =
@@ -18,17 +18,30 @@ proc normalizeDepRepo(depValue: string, owner: string): string =
   &"{owner}/{dep}"
 
 const depStmtScans{.strdefine.} = "$spylib$s\"$+\"$s,$s\"$+\""
-proc parsePylibLine(line: string): Option[(string, string)] =
+const pubDepStmtScans{.strdefine.} = "$srequires$s\"$+\""
+
+var publishedPkgs*: HashSet[string] ## internal. see ./crawl.nim
+proc isPublished*(name: string): bool = name in publishedPkgs
+
+proc isPublishedRepo*(repo: string): bool =
+  ## Accepts either an `owner/name` repo or a bare package name.
+  repo.isPublished or repo.rsplit('/', 1)[^1].isPublished
+
+proc parsePylibLine(line: string, format: static string): Option[(string, string)] =
   var depName, version: string
-  if scanf(line, depStmtScans, depName, version):
+  if scanf(line, format, depName, version):
     return some((depName, version))
 
 proc parsePylibDeps*(nimbleText: string, currentRepo: string, sourceFile: string): seq[DependencySpec] =
   let owner = currentRepo.split('/')[0]
   for rawLine in nimbleText.splitLines():
-    let parsed = parsePylibLine(rawLine)
+    var parsed = parsePylibLine(rawLine, depStmtScans)
     if parsed.isNone:
-      continue
+      parsed = parsePylibLine(rawLine, pubDepStmtScans)
+      if parsed.isNone:
+        continue
+      if not parsed.unsafeGet()[0].isPublishedRepo:
+        continue
 
     let (depName, version) = parsed.get()
     let depRepo = normalizeDepRepo(depName, owner)

@@ -164,6 +164,7 @@ proc runAppAync*[R: int|Tup3 =Tup3](
       info &"Local pkgs2 metadata enabled: {pkgs2Dir.get()}"
 
     let client = ApiClient(token: tokenOpt)
+    await initPublishedPylibInfo(cacheBackend)
     let crawlResult = await crawlDependencyGraph(
       client = client,
       entryRepos = validatedRepos,

@@ -1,11 +1,13 @@
 
-import std/[json, logging, options, strformat, tables, times]
+import std/[json, logging, options, strformat, tables, times, sets, strutils]
 import ./[cache, types, graph, fetch]
 
 const
   ## The leading `~` puts this dependency-entry cache object after existing
   ## `nimpylib_...` keys when Cloudflare KV keys are listed in lexical order.
   DepGraphEntryCacheKeyPrefix* = "~"
+  PublishedDepCacheKey* = "published"
+  PublishedDepCacheSep* = '\n'
   EntryCacheDateFormat = "yyyy-MM-dd"
   ## Leaves enough of Cloudflare's 50 subrequests for reading and checkpointing
   ## the cache object, assuming metadata normally takes two GitHub requests.
@@ -79,6 +81,16 @@ proc entryCacheFromJson(value: string): Table[string, CachedEntry] =
 
 proc isFresh(entry: CachedEntry): bool =
   entry.kind == cekMetadata and entry.cachedOn == now().utc.format(EntryCacheDateFormat)
+
+proc initPublishedPylibInfo*(cache: CacheBackendAbc) {.async.} =
+  publishedPkgs.clear()
+  if cache.isNil: return
+  let lsOpt = await cache.get(PublishedDepCacheKey)
+  if lsOpt.isNone: return
+  for name in lsOpt.unsafeGet.split(PublishedDepCacheSep):
+    let trimmed = name.strip()
+    if trimmed.len > 0:
+      publishedPkgs.incl trimmed
 
 proc crawlDependencyGraph*(
   client: ApiClient,
