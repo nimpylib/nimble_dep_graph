@@ -132,8 +132,8 @@ proc runAppAync*[R: int|Tup3 =Tup3](
   noLocalPkgs2 = false,
   cacheBackend: CacheBackendAbc = nil
 ): Future[R]{.async.} =
-  template reti(i) =
-    when R is int:
+  when R is int:
+    template reti(i) =
       return i
   try:
     addHandler(newConsoleLogger(levelThreshold = parseLogLevel(logLevel), fmtStr = "$levelname $msg"))
@@ -229,13 +229,13 @@ proc runAppAync*[R: int|Tup3 =Tup3](
       error "ERROR " & exc.msg
       reti 2
     else:
-      raise
+      raise exc
   except CatchableError as exc:
     when R is int:
       error "ERROR " & exc.msg
       reti 1
     else:
-      raise
+      raise exc
 
 when not defined(js):
   proc runCliApp*(
