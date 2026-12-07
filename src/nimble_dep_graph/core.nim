@@ -365,9 +365,9 @@ proc runApp*(
 proc runAppWithDefaults*(outputType: cstring, logLevel: cstring): Future[cstring] {.async, exportc.} = return await runApp(outputType, logLevel = logLevel)
 
 when defined(js):
-  func newResponse(body: cstring, headers: Headers): Response {.
-                                                             importjs: "(new Response(#, { headers: #}))".}
-  #TODO: make arg: Request
+  func newResponse(body: cstring, headers: Headers|JsObject = jsUndefined,
+                   status = 200): Response {.importjs:
+                     "(new Response(#, { headers: #, status: # }))".}
   proc handleRequest*(request: Request, logLevel: cstring): Future[Response] {.async, exportc.} =
     let headers = newHeaders()
     headers["Content-Type"] = "application/plain"
@@ -392,13 +392,9 @@ when defined(js):
     try:
       result = newResponse(await runApp(cstring outputType, logLevel = logLevel), headers)
     except InvalidOutTypeError as e:
-      let res = newResponse(cstring e.msg)
-      res.status = 400
-      return res
+      return newResponse(cstring e.msg, status=400)
     except ApiRateLimitError as e:
-      let res = newResponse(cstring e.msg)
-      res.status = 429
-      return res
+      return newResponse(cstring e.msg, status=429)
 
 when defined(jsCf):
   ## generate cloudflare worker compatible module export
