@@ -113,7 +113,7 @@ proc defaultPkgs2Dir(): string =
 const
   MaxRepos* = 200
   OutputDir = "./out"
-  LogLevel = "WARNING"
+  LogLevel = "WARNING"  ## internal. unstable.
   GraphConfigOutputType = "config"
 
 type Tup3 = tuple[
@@ -238,6 +238,7 @@ proc runAppAync*[R: int|Tup3 =Tup3](
       raise exc
 
 when not defined(js):
+  export LogLevel  #XXX: just ensure cligen works
   proc runCliApp*(
     entryRepos: seq[string] = @DefPackages,
     maxRepos = 200,
