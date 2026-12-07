@@ -113,7 +113,7 @@ proc defaultPkgs2Dir(): string =
 const
   MaxRepos* = 200
   OutputDir = "./out"
-  LogLevel = "INFO"
+  LogLevel = "WARNING"
   GraphConfigOutputType = "config"
 
 type Tup3 = tuple[
@@ -244,7 +244,7 @@ when not defined(js):
     token = "",
     outputDir = "./out",
     noSvg = false,
-    logLevel = "INFO",
+    logLevel = LogLevel,
     nimblePkgs2Dir = "",
     noLocalPkgs2 = false
   ): int =
@@ -401,11 +401,11 @@ when defined(js):
 
 when defined(jsCf):
   ## generate cloudflare worker compatible module export
-  {.emit: """
+  {.emit: ["""
 export default {
   async fetch(request, env, ctx) {
     initCfCacheFrom(env);
-    return await handleRequest(request, "INFO");
+    return await handleRequest(request, """", LogLevel, """");
   },
 };
-""".}
+"""].}
